@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WCL · Direct — Media Console Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --blue:#3b6cf6; --blue-dark:#2f56c8; --blue-soft:#cfe0ff;
+    --ink:#1a1f2b; --muted:#6b7480; --line:#e6e9ef; --line2:#eef1f6;
+    --bg:#eef0f3; --panel:#ffffff; --good:#19a974; --bad:#e0465e; --amber:#d9941e;
+    --row:#f7f9fc;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);font-size:13px}
+  /* layout */
+  .app{display:flex;min-height:100vh}
+  .side{width:208px;flex:0 0 208px;background:var(--panel);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow-y:auto;padding:14px 0}
+  .brand{display:flex;align-items:center;gap:9px;padding:4px 18px 16px;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .brand .logo{width:22px;height:22px;border-radius:5px;background:linear-gradient(135deg,#333 40%,#999 40%)}
+  .brand b{font-size:13px;letter-spacing:.04em}
+  .brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+  .nav a{display:flex;align-items:center;gap:9px;padding:9px 18px;color:var(--ink);text-decoration:none;font-size:13px;border-left:3px solid transparent;cursor:pointer}
+  .nav a:hover{background:var(--row)}
+  .nav a.active{background:#eaf0ff;border-left-color:var(--blue);color:var(--blue-dark);font-weight:600}
+  .nav .n{width:18px;text-align:center;color:var(--muted);font-size:11px}
+  .nav a.active .n{color:var(--blue)}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  /* topbar */
+  .topbar{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .topbar .ttl{font-size:13px;color:var(--muted);margin-right:auto;display:flex;align-items:center;gap:8px}
+  .topbar .ttl b{color:var(--ink);font-size:14px}
+  .fl{display:flex;align-items:center;gap:6px}
+  .fl label{font-size:11px;color:var(--muted)}
+  select,.btn{font-family:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;color:var(--ink);cursor:pointer}
+  select:focus{outline:2px solid var(--blue-soft)}
+  .btn{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .updated{font-size:10.5px;color:var(--muted);padding:6px 22px 0}
+  /* page */
+  .page{padding:18px 22px 60px;display:none}
+  .page.active{display:block}
+  .page h1{font-size:24px;font-weight:700;margin-bottom:16px;letter-spacing:-.01em}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h3{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .card h3 select{padding:3px 7px;font-size:11px;text-transform:none;letter-spacing:0}
+  /* scorecards */
+  .scores{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .score{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+  .score .lab{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px;line-height:1.3}
+  .score .val{font-size:23px;font-weight:700;letter-spacing:-.02em}
+  .score.b{background:#eaf0ff;border-color:#d4e0ff}
+  /* table */
+  .tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+  thead th{background:var(--blue);color:#fff;font-weight:600;text-align:right;padding:8px 11px;position:sticky;top:0;font-size:11.5px}
+  thead th:first-child{text-align:left;border-top-left-radius:0}
+  tbody td{padding:7px 11px;text-align:right;border-bottom:1px solid var(--line2)}
+  tbody td:first-child{text-align:left;font-weight:500;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+  tbody tr:nth-child(even){background:var(--row)}
+  tbody tr:hover{background:#eef3ff}
+  tfoot td{padding:8px 11px;text-align:right;font-weight:700;border-top:2px solid var(--line)}
+  tfoot td:first-child{text-align:left}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+  .pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px}
+  .pill.brand{background:#eaf0ff;color:var(--blue-dark)}
+  .pill.conv{background:#e7f7ef;color:var(--good)}
+  /* charts */
+  .chart-box{position:relative;height:300px}
+  .chart-box.sm{height:240px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .donut-row{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:center}
+  /* states */
+  .loading,.errbox{padding:60px 20px;text-align:center;color:var(--muted)}
+  .errbox{color:var(--bad)}
+  .spinner{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .foot{font-size:10px;color:var(--muted);text-align:right;padding:14px 22px;border-top:1px solid var(--line)}
+  @media(max-width:900px){.side{display:none}.scores,.two,.three{grid-template-columns:1fr}.donut-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="side">
+    <div class="brand"><div class="logo"></div><div><b>MEDIA CONSOLE</b><small>Direct · WCL</small></div></div>
+    <nav class="nav" id="nav">
+      <a data-page="check" class="active"><span class="n">01</span> Check</a>
+      <a data-page="overall"><span class="n">02</span> Overall</a>
+      <a data-page="mom"><span class="n">03</span> MOM</a>
+      <a data-page="channel"><span class="n">04</span> By Channel</a>
+      <a data-page="daily"><span class="n">05</span> Daily</a>
+      <a data-page="campaigns"><span class="n">06</span> Campaigns</a>
+      <a data-page="geo"><span class="n">07</span> GEO</a>
+      <a data-page="geo2"><span class="n">08</span> GEO → Channel</a>
+      <a data-page="crkw"><span class="n">09</span> CR &amp; KWs</a>
+    </nav>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="ttl"><b id="pageTitle">Check</b></div>
+      <div class="fl"><label>Group</label>
+        <select id="fGroup"><option value="">All</option></select></div>
+      <div class="fl"><label>Advertiser</label>
+        <select id="fAdv"><option value="">All</option></select></div>
+      <div class="fl"><label>Date</label>
+        <select id="fDate">
+          <option value="all">All time</option>
+          <option value="tm">This month</option>
+          <option value="d7">Last 7 days</option>
+          <option value="d30">Last 30 days</option>
+          <option value="m3">Last 3 months</option>
+        </select></div>
+      <button class="btn" id="reload">↻ Reload</button>
+    </div>
+    <div class="updated" id="updated">Loading data…</div>
+
+    <!-- PAGES -->
+    <section class="page active" id="page-check">
+      <h1>Check</h1>
+      <div id="check-body"><div class="loading"><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Sheet…</div></div>
+    </section>
+
+    <section class="page" id="page-overall"><h1>Overall Performance</h1><div id="overall-body"></div></section>
+    <section class="page" id="page-mom"><h1>MOM Performance</h1><div id="mom-body"></div></section>
+    <section class="page" id="page-channel"><h1>Channel Performance</h1><div id="channel-body"></div></section>
+    <section class="page" id="page-daily"><h1>Daily Performance</h1><div id="daily-body"></div></section>
+    <section class="page" id="page-campaigns"><h1>Campaigns Performance</h1><div id="campaigns-body"></div></section>
+    <section class="page" id="page-geo"><h1>GEO Performance</h1><div id="geo-body"></div></section>
+    <section class="page" id="page-geo2"><h1>GEO → Channel</h1><div id="geo2-body"></div></section>
+    <section class="page" id="page-crkw"><h1>CR &amp; KWs Performance</h1><div id="crkw-body"></div></section>
+
+    <div class="foot">© 2026 MEDIA CONSOLE · PRIVATE &amp; CONFIDENTIAL · NOT FOR DISTRIBUTION</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG
+============================================================ */
+const SHEET_ID = '1yOQ_6_kIAgbs4BZt1v1QpzPojLxp4WUwKmBeE3fvsxY';
+const COLORS = ['#3b6cf6','#ff8a3d','#7fb845','#19b5c9','#e6c12e','#9b6cf6','#ec5a9a','#5b6b86','#3aa76d','#c0c6d0','#8a5a2b'];
+
+/* ============================================================
+   GVIZ FETCH
+============================================================ */
+function gvizUrl(sheet, tq){
+  let u = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheet)}`;
+  if(tq) u += '&tq=' + encodeURIComponent(tq);
+  return u;
+}
+async function gviz(sheet, tq){
+  const res = await fetch(gvizUrl(sheet, tq));
+  const text = await res.text();
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  const json = JSON.parse(text.slice(start, end+1));
+  const cols = json.table.cols.map(c => (c.label||'').trim());
+  const rows = json.table.rows.map(r => (r.c||[]).map(c => c ? c.v : null));
+  return {cols, rows};
+}
+// parse gviz "Date(y,m,d[,h,mi,s])" -> JS Date
+function gd(v){
+  if(v==null) return null;
+  if(v instanceof Date) return v;
+  if(typeof v==='string' && v.startsWith('Date(')){
+    const p = v.slice(5,-1).split(',').map(Number);
+    return new Date(p[0], p[1]||0, p[2]||1);
+  }
+  const d = new Date(v); return isNaN(d)? null : d;
+}
+const num = v => (typeof v==='number'? v : (parseFloat(v)||0));
+
+/* map a {cols,rows} table to array of objects using a header->key map */
+function toObjects(tbl, map){
+  const idx = {};
+  for(const key in map){
+    const want = map[key];
+    let i = tbl.cols.findIndex(c => c.toLowerCase() === want.toLowerCase());
+    if(i<0) i = tbl.cols.findIndex(c => c.toLowerCase().includes(want.toLowerCase()));
+    idx[key] = i;
+  }
+  return tbl.rows.map(r => {
+    const o = {};
+    for(const key in idx) o[key] = idx[key]>=0 ? r[idx[key]] : null;
+    return o;
+  });
+}
+
+/* ============================================================
+   BRANDING / CONVERSION CLASSIFIER  (agreed rules)
+   1) PMAX  -> Conversion
+   2) RT / Retargeting -> Conversion
+   3) new naming CH:xxx-Branding|Conversion  (or OB token)
+   4) old keyword heuristic ; default -> Branding
+============================================================ */
+const KW_CONV = ['conversion','search','sem','branded','brand protection','general','mid funnel'];
+const KW_BRAND = ['branding','awareness','traffic','reach','boostpost','engagement','always on','native','youtube','programmatic','display','tiktok',' tt ','video','vdo','follower','prospect','lal'];
+function classifyBC(campaign, chn){
+  const c = campaign||''; const low = c.toLowerCase();
+  if((chn && String(chn).toUpperCase()==='PMAX') || low.includes('pmax')) return 'Conversion';
+  if(/(?<![A-Za-z])RT(?![A-Za-z])/.test(c) || low.includes('retarget')) return 'Conversion';
+  let m = c.match(/CH:[A-Za-z]+-(Branding|Conversion)/i);
+  if(m) return /^conv/i.test(m[1]) ? 'Conversion' : 'Branding';
+  m = c.match(/OB:(Conversion|Traffic|Branding|Awareness|New)/i);
+  if(m) return /^conversion$/i.test(m[1]) ? 'Conversion' : 'Branding';
+  const hc = KW_CONV.some(k=>low.includes(k));
+  const hb = KW_BRAND.some(k=>low.includes(k));
+  if(hc && !hb) return 'Conversion';
+  if(hb && !hc) return 'Branding';
+  if(hc && hb) return 'Conversion';
+  return 'Branding';
+}
+
+/* ============================================================
+   DATA STORE
+============================================================ */
+const STORE = { data:[], geo:[], cr:[], kw:[], loadedAt:null };
+
+async function loadAll(){
+  setUpdated('กำลังโหลด…');
+  // Data tab (full, mapped by header label)
+  const dT = await gviz('Data');
+  STORE.data = toObjects(dT, {
+    daypast:'Daypast', group:'Group', adv:'Advertiser', camp:'Campaign', date:'Date',
+    imp:'Total Impressions', spend:'Amount Spent', clicks:'Clicks',
+    conv:'Total Conversions', rev:'Total Revenue', chn:'CHN'
+  }).map(r => {
+    r.date = gd(r.date);
+    r.imp=num(r.imp); r.spend=num(r.spend); r.clicks=num(r.clicks); r.conv=num(r.conv); r.rev=num(r.rev);
+    r.daypast = num(r.daypast);
+    r.bc = classifyBC(r.camp, r.chn);
+    r.month = r.date ? r.date.getFullYear()+'-'+String(r.date.getMonth()+1).padStart(2,'0') : null;
+    return r;
+  }).filter(r => r.adv);
+
+  // GEO tab — aggregated server-side to Advertiser x Geo x Channel x Month (keeps payload tiny)
+  const gT = await gviz('GEO', 'select C,F,O,B, sum(G),sum(H),sum(I),sum(L),sum(M) group by C,F,O,B');
+  STORE.geo = gT.rows.map(r => ({
+    adv:r[0], geo:r[1]||'(unknown)', chn:r[2]||'(none)', month:gd(r[3]),
+    imp:num(r[4]), spend:num(r[5]), clicks:num(r[6]), conv:num(r[7]), rev:num(r[8])
+  })).filter(r => r.adv);
+  STORE.geo.forEach(r => r.monthKey = r.month ? r.month.getFullYear()+'-'+String(r.month.getMonth()+1).padStart(2,'0') : null);
+
+  // CR & KWs (small, full)
+  const cT = await gviz('CR');
+  STORE.cr = toObjects(cT, {adv:'Advertiser', camp:'Campaign', creative:'Creativename', creative2:'Creative',
+    month:'Month', imp:'Total Impressions', spend:'Amount Spent', clicks:'Clicks', conv:'Total Conversions', rev:'Total Revenue'})
+    .map(r=>{ r.name=(r.creative&&String(r.creative).trim())?r.creative:r.creative2;
+      r.date=gd(r.month); r.imp=num(r.imp);r.spend=num(r.spend);r.clicks=num(r.clicks);r.conv=num(r.conv);r.rev=num(r.rev); return r;}).filter(r=>r.adv);
+
+  const kT = await gviz('KWs');
+  STORE.kw = toObjects(kT, {adv:'Advertiser', camp:'Campaign', kw:'Keyword', month:'Month',
+    imp:'Total Impressions', spend:'Amount Spent', clicks:'Clicks', conv:'Total Conversions', rev:'Total Revenue'})
+    .map(r=>{ r.date=gd(r.month); r.imp=num(r.imp);r.spend=num(r.spend);r.clicks=num(r.clicks);r.conv=num(r.conv);r.rev=num(r.rev); return r;}).filter(r=>r.adv);
+
+  STORE.loadedAt = new Date();
+  buildFilterOptions();
+  setUpdated('Data last updated: ' + STORE.loadedAt.toLocaleString());
+}
+
+/* ============================================================
+   FILTERS
+============================================================ */
+const FILT = { group:'', adv:'', date:'all' };
+function buildFilterOptions(){
+  const groups = [...new Set(STORE.data.map(r=>r.group).filter(Boolean))].sort();
+  const advs = [...new Set(STORE.data.map(r=>r.adv).filter(Boolean))].sort();
+  fill('fGroup', groups); fill('fAdv', advs);
+}
+function fill(id, arr){
+  const s = document.getElementById(id);
+  const cur = s.value;
+  s.innerHTML = '<option value="">All</option>' + arr.map(v=>`<option>${esc(v)}</option>`).join('');
+  s.value = cur;
+}
+function dateFloor(){
+  const now = STORE.loadedAt || new Date();
+  const d = new Date(now);
+  if(FILT.date==='d7'){ d.setDate(d.getDate()-7); return d; }
+  if(FILT.date==='d30'){ d.setDate(d.getDate()-30); return d; }
+  if(FILT.date==='m3'){ d.setMonth(d.getMonth()-3); return d; }
+  if(FILT.date==='tm'){ return new Date(now.getFullYear(), now.getMonth(), 1); }
+  return null;
+}
+function applyFilters(rows, useDate=true){
+  const floor = useDate ? dateFloor() : null;
+  return rows.filter(r =>
+    (!FILT.group || r.group===FILT.group) &&
+    (!FILT.adv || r.adv===FILT.adv) &&
+    (!floor || (r.date && r.date >= floor))
+  );
+}
+// for GEO (month-granular date)
+function applyFiltersGeo(rows){
+  const floor = dateFloor();
+  return rows.filter(r =>
+    (!FILT.adv || r.adv===FILT.adv) &&
+    (!floor || (r.month && r.month >= new Date(floor.getFullYear(),floor.getMonth(),1)))
+  );
+}
+
+/* ============================================================
+   AGGREGATION + METRICS
+============================================================ */
+function blank(){ return {spend:0,rev:0,conv:0,clicks:0,imp:0}; }
+function add(acc, r){ acc.spend+=r.spend; acc.rev+=r.rev; acc.conv+=r.conv; acc.clicks+=r.clicks; acc.imp+=r.imp; return acc; }
+function metrics(a){
+  return {
+    spend:a.spend, rev:a.rev, conv:a.conv, clicks:a.clicks, imp:a.imp,
+    roas: a.spend? a.rev/a.spend : 0,
+    cpa:  a.conv? a.spend/a.conv : 0,
+    cvr:  a.clicks? a.conv/a.clicks : 0,
+    cpc:  a.clicks? a.spend/a.clicks : 0,
+    ctr:  a.imp? a.clicks/a.imp : 0,
+    cpm:  a.imp? a.spend/a.imp*1000 : 0
+  };
+}
+function groupBy(rows, keyFn){
+  const m = new Map();
+  for(const r of rows){ const k = keyFn(r); if(k==null) continue; if(!m.has(k)) m.set(k, blank()); add(m.get(k), r); }
+  return m;
+}
+function totalMetrics(rows){ const a=blank(); rows.forEach(r=>add(a,r)); return metrics(a); }
+
+/* ============================================================
+   FORMAT
+============================================================ */
+const nf0 = new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const nf2 = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function fMoney(v){ return v? nf2.format(v) : (v===0?'0':'-'); }
+function fInt(v){ return nf0.format(Math.round(v||0)); }
+function fNum2(v){ return v? nf2.format(v) : '0'; }
+function fPct(v){ return (v*100).toFixed(2)+'%'; }
+function fROAS(v){ return v? nf2.format(v):'0'; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* standard 12-column metric row cells (after the label cell) */
+const MET_HEAD = ['Spend','ROAS','Conv','Revenue','CPA','CVR','Clicks','CPC','CTR','CPM','Imp'];
+function metCells(m){
+  return [
+    fMoney(m.spend), fROAS(m.roas), fNum2(m.conv), fMoney(m.rev),
+    m.cpa?fMoney(m.cpa):'-', fPct(m.cvr), fInt(m.clicks),
+    m.cpc?fMoney(m.cpc):'-', fPct(m.ctr), m.cpm?fNum2(m.cpm):'-', fInt(m.imp)
+  ];
+}
+function tableHTML(headLabel, rows, opts={}){
+  // rows: [{label, cells:[...], pill?}]
+  const head = `<tr><th>${headLabel}</th>${MET_HEAD.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+  const body = rows.map(r=>{
+    const lab = r.pill ? `<span class="pill ${r.pill==='Conversion'?'conv':'brand'}">${r.pill}</span> &nbsp;${esc(r.label)}` : esc(r.label);
+    return `<tr><td>${lab}</td>${r.cells.map(c=>`<td>${c}</td>`).join('')}</tr>`;
+  }).join('');
+  const foot = opts.total ? `<tr><td>Grand total</td>${opts.total.map(c=>`<td>${c}</td>`).join('')}</tr>` : '';
+  return `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body}</tbody>${foot?`<tfoot>${foot}</tfoot>`:''}</table></div>`;
+}
+
+/* ============================================================
+   CHART HELPERS
+============================================================ */
+const CHARTS = {};
+function chart(id, cfg){
+  const el = document.getElementById(id); if(!el) return;
+  if(CHARTS[id]){ CHARTS[id].destroy(); }
+  CHARTS[id] = new Chart(el, cfg);
+}
+const METRIC_OPTS = {spend:'Spend',clicks:'Clicks',imp:'Impressions',conv:'Conversions',ctr:'CTR'};
+function metricVal(a, key){
+  if(key==='spend') return a.spend; if(key==='clicks') return a.clicks;
+  if(key==='imp') return a.imp; if(key==='conv') return a.conv;
+  if(key==='ctr') return a.imp? a.clicks/a.imp : 0;
+  return a.spend;
+}
+
+/* ============================================================
+   PAGE RENDERERS
+============================================================ */
+function renderActive(){
+  const id = document.querySelector('.nav a.active').dataset.page;
+  ({check:rCheck, overall:rOverall, mom:rMom, channel:rChannel, daily:rDaily,
+    campaigns:rCampaigns, geo:rGeo, geo2:rGeo2, crkw:rCrkw}[id])();
+}
+
+/* ---------- 01 CHECK ---------- */
+function rCheck(){
+  const rows = applyFilters(STORE.data);
+  const tot = totalMetrics(rows);
+  // this month / last 3 days based on Daypast & month
+  const months = [...new Set(rows.map(r=>r.month).filter(Boolean))].sort();
+  const curMonth = months[months.length-1];
+  const tmRows = rows.filter(r=>r.month===curMonth);
+  const l3Rows = rows.filter(r=>r.daypast<=3 && r.daypast>=0);
+  const campTM = new Set(tmRows.map(r=>r.camp)).size;
+  const campL3 = new Set(l3Rows.filter(r=>r.spend>0).map(r=>r.camp)).size;
+  const spendTM = tmRows.reduce((s,r)=>s+r.spend,0);
+  const spendL3 = l3Rows.reduce((s,r)=>s+r.spend,0);
+  const days3 = Math.max(1,new Set(l3Rows.map(r=>r.date&&r.date.toDateString())).size);
+  const daysTM = Math.max(1,new Set(tmRows.map(r=>r.date&&r.date.toDateString())).size);
+
+  // BC donut
+  const bc = groupBy(rows, r=>r.bc);
+  // channel table
+  const chn = [...groupBy(rows, r=>r.chn||'(none)').entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  // BC table
+  const bcEntries = [...bc.entries()];
+
+  const html = `
+  <div class="grid">
+    <div class="scores">
+      <div class="score b"><div class="lab">Campaigns This Month</div><div class="val">${fInt(campTM)}</div></div>
+      <div class="score b"><div class="lab">Campaigns Spend Last 3 Days</div><div class="val">${fInt(campL3)}</div></div>
+      <div class="score"><div class="lab">Avg Daily Spend / Camp · Month</div><div class="val">${fInt(campTM?spendTM/daysTM/campTM:0)}</div></div>
+      <div class="score"><div class="lab">Avg Daily Spend · Last 3 Days</div><div class="val">${fInt(spendL3/days3)}</div></div>
+    </div>
+    <div class="two">
+      <div class="card"><h3>Spend · Branding vs Conversion</h3>
+        <div class="chart-box sm"><canvas id="ck-bc"></canvas></div>
+      </div>
+      <div class="card"><h3>Spend by Channel</h3>
+        ${miniTable(['Channel','Spend','%'], chn.map(([k,a])=>[k, fMoney(a.spend), fPct(a.spend/tot.spend)]))}
+      </div>
+    </div>
+    <div class="card"><h3>Branding / Conversion · full metrics</h3>
+      ${tableHTML('Type', bcEntries.map(([k,a])=>({label:k, pill:k, cells:metCells(metrics(a))})), {total:metCells(tot)})}
+    </div>
+    <div class="card"><h3>Channel · full metrics</h3>
+      ${tableHTML('Channel', chn.map(([k,a])=>({label:k, cells:metCells(metrics(a))})), {total:metCells(tot)})}
+    </div>
+  </div>`;
+  document.getElementById('check-body').innerHTML = html;
+
+  chart('ck-bc', donutCfg(bcEntries.map(e=>e[0]), bcEntries.map(e=>e[1].spend)));
+}
+function miniTable(head, rows){
+  return `<div class="tbl-wrap"><table><thead><tr>${head.map((h,i)=>`<th${i===0?'':''}>${h}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td>${i===0?esc(c):c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function donutCfg(labels, data){
+  return {type:'doughnut', data:{labels, datasets:[{data, backgroundColor:COLORS, borderWidth:0}]},
+    options:{plugins:{legend:{position:'right',labels:{boxWidth:12,font:{size:11}}}}, cutout:'58%', maintainAspectRatio:false}};
+}
+
+/* ---------- 02 OVERALL ---------- */
+let ovMetric='spend';
+function rOverall(){
+  const rows = applyFilters(STORE.data);
+  const tot = totalMetrics(rows);
+  const byGroup = [...groupBy(rows,r=>r.group||'(none)').entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  const byBC = [...groupBy(rows,r=>r.bc).entries()];
+  const byAdv = [...groupBy(rows,r=>r.adv).entries()].sort((a,b)=>b[1].spend-a[1].spend);
+
+  document.getElementById('overall-body').innerHTML = `
+  <div class="grid">
+    <div class="two">
+      <div class="card"><h3>By Group</h3>
+        ${tableHTML('Group', byGroup.map(([k,a])=>({label:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+      <div class="card"><h3>Branding / Conversion</h3>
+        ${tableHTML('Type', byBC.map(([k,a])=>({label:k,pill:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+    </div>
+    <div class="card"><h3>Daily trend <select id="ov-met">${metricSel(ovMetric)}</select></h3>
+      <div class="chart-box"><canvas id="ov-line"></canvas></div></div>
+    <div class="card"><h3>By Advertiser</h3>
+      ${tableHTML('Advertiser', byAdv.map(([k,a])=>({label:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+  </div>`;
+  drawOvLine(rows);
+  document.getElementById('ov-met').onchange = e=>{ ovMetric=e.target.value; drawOvLine(rows); };
+}
+function metricSel(cur){ return Object.entries(METRIC_OPTS).map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${v}</option>`).join(''); }
+function dailySeries(rows, metricKey){
+  const m = new Map();
+  for(const r of rows){ if(!r.date) continue; const k=r.date.toISOString().slice(0,10); if(!m.has(k)) m.set(k,blank()); add(m.get(k),r); }
+  const keys=[...m.keys()].sort();
+  return {labels:keys, values:keys.map(k=>metricVal(m.get(k),metricKey))};
+}
+function drawOvLine(rows){
+  const s=dailySeries(rows, ovMetric);
+  chart('ov-line', lineCfg(s.labels, [{label:METRIC_OPTS[ovMetric], data:s.values, color:COLORS[2]}]));
+}
+function lineCfg(labels, series){
+  return {type:'line', data:{labels, datasets:series.map((s,i)=>({label:s.label, data:s.data,
+    borderColor:s.color||COLORS[i%COLORS.length], backgroundColor:'transparent', borderWidth:1.6, pointRadius:0, tension:.25}))},
+    options:{maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:series.length>1,labels:{boxWidth:12,font:{size:11}}}},
+      scales:{x:{ticks:{maxTicksLimit:10,font:{size:10}}}, y:{ticks:{font:{size:10}}}}}};
+}
+
+/* ---------- 03 MOM ---------- */
+let momMetric='spend';
+function rMom(){
+  const rows = applyFilters(STORE.data, false); // month table shows all months
+  const tot = totalMetrics(rows);
+  const byMonth = [...groupBy(rows,r=>r.month).entries()].filter(e=>e[0]).sort((a,b)=>b[0].localeCompare(a[0]));
+  // channel x month
+  const cm = new Map();
+  for(const r of rows){ const k=(r.chn||'(none)')+'||'+r.month; if(!r.month)continue; if(!cm.has(k))cm.set(k,blank()); add(cm.get(k),r); }
+  const cmRows = [...cm.entries()].map(([k,a])=>{const[chn,mon]=k.split('||');return{chn,mon,a};})
+    .sort((x,y)=> y.mon.localeCompare(x.mon) || y.a.spend-x.a.spend);
+
+  document.getElementById('mom-body').innerHTML = `
+  <div class="grid">
+    <div class="two">
+      <div class="card"><h3>Channel mix by month <select id="mom-met1">${metricSel(momMetric)}</select></h3>
+        <div class="chart-box"><canvas id="mom-chn"></canvas></div></div>
+      <div class="card"><h3>By Month</h3>
+        ${tableHTML('Month', byMonth.map(([k,a])=>({label:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+    </div>
+    <div class="card"><h3>Channel × Month</h3>
+      ${tableHTML('Channel · Month', cmRows.map(r=>({label:r.chn+' · '+r.mon,cells:metCells(metrics(r.a))})))}
+    </div>
+  </div>`;
+  drawMomMix(rows);
+  document.getElementById('mom-met1').onchange=e=>{momMetric=e.target.value;drawMomMix(rows);};
+}
+function drawMomMix(rows){
+  const months=[...new Set(rows.map(r=>r.month).filter(Boolean))].sort();
+  const chns=[...new Set(rows.map(r=>r.chn||'(none)'))];
+  const grid={}; chns.forEach(c=>grid[c]=months.map(()=>blank()));
+  rows.forEach(r=>{ if(!r.month)return; const mi=months.indexOf(r.month); add(grid[r.chn||'(none)'][mi], r); });
+  // percentage stacked
+  const totals=months.map((_,mi)=>chns.reduce((s,c)=>s+metricVal(grid[c][mi],momMetric),0));
+  const ds=chns.map((c,ci)=>({label:c, data:months.map((_,mi)=>{const v=metricVal(grid[c][mi],momMetric);return totals[mi]?v/totals[mi]*100:0;}),
+    backgroundColor:COLORS[ci%COLORS.length]}));
+  chart('mom-chn',{type:'bar',data:{labels:months,datasets:ds},
+    options:{indexAxis:'y',maintainAspectRatio:false,scales:{x:{stacked:true,max:100,ticks:{callback:v=>v+'%',font:{size:10}}},y:{stacked:true,ticks:{font:{size:10}}}},
+      plugins:{legend:{position:'top',labels:{boxWidth:11,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.x.toFixed(1)+'%'}}}}});
+}
+
+/* ---------- 04 CHANNEL ---------- */
+function rChannel(){
+  const rows=applyFilters(STORE.data);
+  const tot=totalMetrics(rows);
+  const byBC=[...groupBy(rows,r=>r.bc).entries()];
+  const byChn=[...groupBy(rows,r=>r.chn||'(none)').entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  document.getElementById('channel-body').innerHTML=`
+  <div class="grid">
+    <div class="card"><h3>Branding / Conversion</h3>
+      ${tableHTML('Type', byBC.map(([k,a])=>({label:k,pill:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+    <div class="card"><h3>By Channel</h3>
+      ${tableHTML('Channel', byChn.map(([k,a])=>({label:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+  </div>`;
+}
+
+/* ---------- 05 DAILY ---------- */
+let dailyMetric='spend';
+function rDaily(){
+  const rows=applyFilters(STORE.data);
+  const bc=[...groupBy(rows,r=>r.bc).entries()];
+  const chn=[...groupBy(rows,r=>r.chn||'(none)').entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  document.getElementById('daily-body').innerHTML=`
+  <div class="grid">
+    <div class="card"><h3>Daily timelines <select id="dl-met">${metricSel(dailyMetric)}</select></h3>
+      <div class="two">
+        <div><div style="font-size:11px;color:var(--muted);margin-bottom:6px">Branding vs Conversion</div><div class="chart-box sm"><canvas id="dl-bc"></canvas></div></div>
+        <div><div style="font-size:11px;color:var(--muted);margin-bottom:6px">By Channel</div><div class="chart-box sm"><canvas id="dl-chn"></canvas></div></div>
+      </div>
+    </div>
+    <div class="two">
+      <div class="card"><h3>Branding / Conversion share</h3><div class="chart-box sm"><canvas id="dl-d1"></canvas></div></div>
+      <div class="card"><h3>Channel share</h3><div class="chart-box sm"><canvas id="dl-d2"></canvas></div></div>
+    </div>
+  </div>`;
+  drawDaily(rows);
+  chart('dl-d1', donutCfg(bc.map(e=>e[0]), bc.map(e=>e[1].spend)));
+  chart('dl-d2', donutCfg(chn.map(e=>e[0]), chn.map(e=>e[1].spend)));
+  document.getElementById('dl-met').onchange=e=>{dailyMetric=e.target.value;drawDaily(rows);};
+}
+function multiDaily(rows, keyFn, metricKey){
+  const dates=[...new Set(rows.map(r=>r.date&&r.date.toISOString().slice(0,10)).filter(Boolean))].sort();
+  const keys=[...new Set(rows.map(keyFn))];
+  const grid={}; keys.forEach(k=>grid[k]=dates.map(()=>blank()));
+  rows.forEach(r=>{ if(!r.date)return; const di=dates.indexOf(r.date.toISOString().slice(0,10)); add(grid[keyFn(r)][di],r); });
+  return {labels:dates, series:keys.map((k,i)=>({label:k, color:COLORS[i%COLORS.length], data:dates.map((_,di)=>metricVal(grid[k][di],metricKey))}))};
+}
+function drawDaily(rows){
+  const a=multiDaily(rows,r=>r.bc,dailyMetric);
+  chart('dl-bc', lineCfg(a.labels, a.series));
+  const b=multiDaily(rows,r=>r.chn||'(none)',dailyMetric);
+  chart('dl-chn', lineCfg(b.labels, b.series));
+}
+
+/* ---------- 06 CAMPAIGNS ---------- */
+let campMetric='spend';
+function rCampaigns(){
+  const rows=applyFilters(STORE.data);
+  const tot=totalMetrics(rows);
+  const byCamp=[...groupBy(rows,r=>r.camp).entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  const top=byCamp.slice(0,8).map(e=>e[0]);
+  document.getElementById('campaigns-body').innerHTML=`
+  <div class="grid">
+    <div class="card"><h3>Top campaigns · daily <select id="cm-met">${metricSel(campMetric)}</select></h3>
+      <div class="chart-box"><canvas id="cm-line"></canvas></div></div>
+    <div class="card"><h3>All campaigns (${byCamp.length})</h3>
+      ${tableHTML('Campaign', byCamp.map(([k,a])=>({label:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+  </div>`;
+  drawCamp(rows, top);
+  document.getElementById('cm-met').onchange=e=>{campMetric=e.target.value;drawCamp(rows,top);};
+}
+function drawCamp(rows, top){
+  const sub=rows.filter(r=>top.includes(r.camp));
+  const a=multiDaily(sub, r=>r.camp, campMetric);
+  a.series.forEach(s=>s.label = s.label.length>34? s.label.slice(0,34)+'…':s.label);
+  chart('cm-line', lineCfg(a.labels, a.series));
+}
+
+/* ---------- 07 GEO ---------- */
+function rGeo(){
+  const rows=applyFiltersGeo(STORE.geo);
+  const byGeo=[...groupBy(rows,r=>r.geo).entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  const tot=totalMetrics(rows);
+  document.getElementById('geo-body').innerHTML=`
+  <div class="grid">
+    <div class="card"><h3>Spend share by country</h3>
+      <div class="donut-row"><div class="chart-box sm"><canvas id="geo-d"></canvas></div>
+      <div>${miniTable(['Country','Spend','%'], byGeo.slice(0,12).map(([k,a])=>[k,fMoney(a.spend),fPct(tot.spend?a.spend/tot.spend:0)]))}</div></div>
+    </div>
+    <div class="card"><h3>By Country · full metrics</h3>
+      ${tableHTML('Country', byGeo.map(([k,a])=>({label:k,cells:metCells(metrics(a))})),{total:metCells(tot)})}</div>
+  </div>`;
+  const top=byGeo.slice(0,9), others=byGeo.slice(9);
+  const labs=top.map(e=>e[0]).concat(others.length?['Others']:[]);
+  const vals=top.map(e=>e[1].spend).concat(others.length?[others.reduce((s,e)=>s+e[1].spend,0)]:[]);
+  chart('geo-d', donutCfg(labs, vals));
+}
+
+/* ---------- 08 GEO -> CHANNEL ---------- */
+function rGeo2(){
+  const rows=applyFiltersGeo(STORE.geo);
+  const byGeo=[...groupBy(rows,r=>r.geo).entries()].sort((a,b)=>b[1].spend-a[1].spend);
+  // build nested: country -> channel rows
+  let html='<div class="card"><h3>Country → Channel · where the budget flows</h3><div class="tbl-wrap"><table>'+
+    `<thead><tr><th>Country / Channel</th>${MET_HEAD.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`;
+  for(const [geo,ga] of byGeo){
+    html += `<tr style="background:#eef3ff"><td><b>${esc(geo)}</b></td>${metCells(metrics(ga)).map(c=>`<td><b>${c}</b></td>`).join('')}</tr>`;
+    const chRows=[...groupBy(rows.filter(r=>r.geo===geo), r=>r.chn).entries()].sort((a,b)=>b[1].spend-a[1].spend);
+    for(const [chn,ca] of chRows){
+      html += `<tr><td style="padding-left:28px;color:var(--muted)">↳ ${esc(chn)}</td>${metCells(metrics(ca)).map(c=>`<td>${c}</td>`).join('')}</tr>`;
+    }
+  }
+  html+='</tbody></table></div></div>';
+  document.getElementById('geo2-body').innerHTML='<div class="grid">'+html+'</div>';
+}
+
+/* ---------- 09 CR & KWs ---------- */
+function rCrkw(){
+  const cr=applyFilters(STORE.cr);
+  const kw=applyFilters(STORE.kw);
+  const crG=[...groupBy(cr,r=>r.name||'(unnamed)').entries()].sort((a,b)=>b[1].spend-a[1].spend).slice(0,50);
+  const kwG=[...groupBy(kw,r=>r.kw||'(none)').entries()].sort((a,b)=>b[1].spend-a[1].spend).slice(0,50);
+  document.getElementById('crkw-body').innerHTML=`
+  <div class="grid">
+    <div class="card"><h3>Creative</h3>
+      ${tableHTML('Creative', crG.map(([k,a])=>({label:k,cells:metCells(metrics(a))})))}</div>
+    <div class="card"><h3>Keyword</h3>
+      ${tableHTML('Keyword', kwG.map(([k,a])=>({label:k,cells:metCells(metrics(a))})))}</div>
+  </div>`;
+}
+
+/* ============================================================
+   NAV + EVENTS
+============================================================ */
+const TITLES={check:'Check',overall:'Overall',mom:'MOM',channel:'Channel',daily:'Daily',campaigns:'Campaigns',geo:'GEO',geo2:'GEO → Channel',crkw:'CR & KWs'};
+document.getElementById('nav').addEventListener('click', e=>{
+  const a=e.target.closest('a'); if(!a) return;
+  document.querySelectorAll('.nav a').forEach(x=>x.classList.remove('active'));
+  a.classList.add('active');
+  const p=a.dataset.page;
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('pageTitle').textContent=TITLES[p];
+  renderActive();
+});
+['fGroup','fAdv','fDate'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', e=>{
+    FILT[id==='fGroup'?'group':id==='fAdv'?'adv':'date']=e.target.value;
+    renderActive();
+  });
+});
+document.getElementById('reload').addEventListener('click', boot);
+
+function setUpdated(t){ document.getElementById('updated').textContent=t; }
+
+async function boot(){
+  try{
+    document.getElementById('check-body').innerHTML='<div class="loading"><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Sheet…</div>';
+    await loadAll();
+    renderActive();
+  }catch(err){
+    console.error(err);
+    document.getElementById('check-body').innerHTML=
+      `<div class="errbox"><b>โหลดข้อมูลไม่ได้</b><br><br>${esc(err.message||err)}<br><br>
+      เช็ค: (1) Sheet เปิดเป็น <b>Anyone with the link can view</b> แล้วหรือยัง<br>
+      (2) ชื่อ tab ต้องเป็น Data / GEO / CR / KWs เป๊ะ<br>
+      (3) ถ้าเปิด public ไม่ได้ บอกได้ เดี๋ยวเปลี่ยนวิธีดึงให้</div>`;
+  }
+}
+boot();
+</script>
+</body>
+</html>
